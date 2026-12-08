@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DragonForge ImageGen</title>
+<link rel="stylesheet" href="/styles.css"><script defer src="/app.js"></script>
+</head>
+<body>
+<header class="top"><a class="brand" href="/" aria-label="ImageGen home"><span aria-hidden="true">✦</span> DragonForge <strong>ImageGen</strong></a><span class="local">● Local studio</span></header>
+<main>
+<div class="intro"><p class="eyebrow">YOUR IMAGINATION. YOUR COMPUTER.</p><h1>What will you make?</h1><p>Describe a picture. Your laptop does the rest.</p></div>
+<div class="layout">
+<form id="form" class="panel settings">
+<label for="prompt">Describe your picture</label>
+<textarea id="prompt" name="prompt" rows="6" maxlength="1800" required placeholder="A small lighthouse on a rocky coast, morning fog, warm window light, realistic photograph"></textarea>
+<button id="example" type="button" class="quiet">Try an example</button>
+<div class="controls">
+<label for="shape">Shape<select id="shape"><option value="square">Square</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+<label for="quality">Detail<select id="quality"><option value="quality">Quality (recommended)</option><option value="compact">Low memory</option><option value="detail">Extra detail (slower)</option></select></label>
+</div>
+<p class="hint" id="sizes"></p>
+<details><summary>More options</summary>
+<label for="negative">What to avoid</label><textarea id="negative" rows="2" maxlength="600" placeholder="Optional, e.g. blurry, watermark"></textarea>
+<p class="hint">A suggestion to the model, not a strict rule.</p>
+<label for="seed">Seed</label><input id="seed" type="number" step="1" min="0" max="4294967295" placeholder="Random">
+<button id="reuse" class="quiet" type="button" hidden>Reuse last seed</button>
+<p class="hint">Keep the seed and settings to try for a similar result.</p>
+</details>
+<button id="generate" class="primary" type="submit">Generate image</button>
+<p role="status" id="status" class="status">Checking the studio…</p>
+</form>
+<section class="panel canvas" aria-label="Current image">
+<div id="empty" class="empty"><span aria-hidden="true">✧</span><p>Your image will appear here.</p></div>
+<img id="preview" alt="Generated image preview" hidden>
+<div id="actions" class="actions" hidden><span id="seed-info"></span><a id="download" download>Download PNG</a></div>
+</section>
+</div>
+<section aria-labelledby="gallery-title" class="gallery">
+<h2 id="gallery-title">Recent images</h2><p class="hint">Full-size originals are kept in the Images folder next to the launcher.</p>
+<div id="gallery"></div>
+</section>
+</main>
+</body></html>

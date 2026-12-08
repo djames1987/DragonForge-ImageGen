@@ -1,0 +1,16 @@
+DRAGONFORGE IMAGEGEN
+
+1. Extract the entire ZIP to a normal folder, such as C:\Users\YourName\ImageGen.
+   Don't open it from inside the ZIP.
+2. Plug in the laptop. Turn off Eco/iGPU-only mode.
+3. Double-click Setup ImageGen.cmd. Setup downloads about 9 GB this first time.
+4. When Setup says it is complete, double-click Start ImageGen.cmd.
+5. Click Try an example, then Generate image. The first image may take a few minutes.
+
+Use Quality for your first image. Try Low memory if generation fails, or choose
+Extra detail after you have a good image. Your pictures are in the Images folder.
+
+Keep the launcher window open while you work. Press Ctrl+C there when you're done.
+Nothing needs an account. The internet is required for setup, not for rendering.
+
+For help, see README.md in this folder or on GitHub.
