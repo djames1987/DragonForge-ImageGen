@@ -2,7 +2,8 @@
 setlocal
 cd /d "%~dp0"
 powershell.exe -NoLogo -NoProfile -ExecutionPolicy Bypass -File "%~dp0setup.ps1"
-if errorlevel 1 (
+set "result=%ERRORLEVEL%"
+if not "%result%"=="0" (
   echo.
   echo Setup did not finish. Read the reason above and run Setup again.
 ) else (
@@ -10,3 +11,4 @@ if errorlevel 1 (
   echo Setup is complete. Double-click Start ImageGen.cmd.
 )
 pause
+exit /b %result%

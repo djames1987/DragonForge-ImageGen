@@ -22,6 +22,20 @@ if __name__ == '__main__':
     assert (runtime/'ready.txt').is_file(), 'Run Setup first.'
     browser = []
     result = []
+    vram = []
+    finished = threading.Event()
+
+    def sample():
+        while not finished.is_set():
+            try:
+                result = subprocess.run(['nvidia-smi', '--query-gpu=memory.used', '--format=csv,noheader,nounits'],
+                                        capture_output=True, text=True, timeout=2)
+                lines = result.stdout.splitlines()
+                if result.returncode == 0 and len(lines) == 1:
+                    vram.append(int(lines[0].strip()))
+            except (OSError, ValueError, subprocess.TimeoutExpired):
+                pass
+            finished.wait(1)
     orig_server = studio.ThreadingHTTPServer
 
     class SmokeServer(orig_server):
@@ -48,7 +62,15 @@ if __name__ == '__main__':
         studio.ROOT = isolated
         private_runtime = isolated/'runtime'
         private_runtime.mkdir()
-        exit_code = studio.launch(private_runtime, bundle, argparse.Namespace(no_browser=False, reserve=opts.reserve))
+        monitor = threading.Thread(target=sample, daemon=True)
+        monitor.start()
+        try:
+            exit_code = studio.launch(private_runtime, bundle, argparse.Namespace(no_browser=False, reserve=opts.reserve))
+        finally:
+            finished.set()
+            monitor.join(3)
+        if vram:
+            print(f'Device-wide sampled VRAM: {min(vram)}–{max(vram)} MiB ({len(vram)} samples; not a hard cap).')
         log = private_runtime/'render.log'
         if log.exists():
             diagnostics = log.read_text(encoding='utf-8', errors='replace').splitlines()

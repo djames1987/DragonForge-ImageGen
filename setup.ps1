@@ -9,7 +9,11 @@ $archiveHash = '06ef2069702a7d7db7262e29a70ec524207f86c7bc4212f9dfcb7c977bf3e9ed
 $modelUrl = 'https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0/resolve/main/sd_xl_base_1.0.safetensors'
 $modelHash = '31e35c80fc4829d14f90153f4c74cd59c90b779f6afe05a74cd6120b893f7e5b'
 function Same-Hash([string]$Path, [string]$Digest) {
-    return ((Test-Path -LiteralPath $Path -PathType Leaf) -and ((Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash -ieq $Digest))
+    if (-not [IO.File]::Exists($Path)) { return $false }
+    $sha = [Security.Cryptography.SHA256]::Create()
+    $stream = [IO.File]::OpenRead($Path)
+    try { return ([BitConverter]::ToString($sha.ComputeHash($stream)).Replace('-', '') -ieq $Digest) }
+    finally { $stream.Dispose(); $sha.Dispose() }
 }
 function Get-Verified([string]$Url, [string]$Final, [string]$Digest) {
     if (Same-Hash $Final $Digest) { return }

@@ -68,17 +68,22 @@ def workflow(options, stem):
                   latent_image=['4', 0], seed=seed, steps={'compact': 20, 'quality': 32, 'detail': 32}[quality],
                   cfg=6.0, sampler_name='dpmpp_2m', scheduler='karras', denoise=1.0),
     }
+    def tiled(kind, **inputs):
+        return node(kind, vae=['1', 2], tile_size=512, overlap=64,
+                    temporal_size=64, temporal_overlap=8, **inputs)
+
     latent = ['5', 0]
     if quality == 'detail':
-        # Preserve composition, then add detail in a second, gentler diffusion pass.
-        graph['6'] = node('LatentUpscale', samples=latent, upscale_method='bislerp',
+        # Pixel-space resize avoids the softness introduced by interpolating latent channels.
+        graph['10'] = tiled('VAEDecodeTiled', samples=latent)
+        graph['6'] = node('ImageScale', image=['10', 0], upscale_method='lanczos',
                           width=w*5//4, height=h*5//4, crop='disabled')
+        graph['11'] = tiled('VAEEncodeTiled', pixels=['6', 0])
         graph['7'] = node('KSampler', model=['1', 0], positive=['2', 0], negative=['3', 0],
-                          latent_image=['6', 0], seed=seed, steps=16, cfg=5.0,
-                          sampler_name='dpmpp_2m', scheduler='karras', denoise=0.28)
+                          latent_image=['11', 0], seed=seed, steps=16, cfg=5.0,
+                          sampler_name='dpmpp_2m', scheduler='karras', denoise=0.30)
         latent = ['7', 0]
-    graph['8'] = node('VAEDecodeTiled', samples=latent, vae=['1', 2],
-                      tile_size=512, overlap=64, temporal_size=64, temporal_overlap=8)
+    graph['8'] = tiled('VAEDecodeTiled', samples=latent)
     graph['9'] = node('SaveImage', images=['8', 0], filename_prefix=stem)
     return graph
 

@@ -4,7 +4,7 @@ A standalone local image studio for an **ASUS ROG Strix SCAR 17 (2022) G733 with
 
 ## Start here
 
-1. Use **Code → Download ZIP** on this repo and extract the ZIP to a regular folder, not OneDrive if you want all pictures to stay off cloud sync. No Git, separate Python install, or administrator window is required.
+1. Use the **Windows setup ZIP** from [Releases](https://github.com/djames1987/DragonForge-ImageGen/releases/latest) and extract the ZIP to a regular folder, not OneDrive if you want all pictures to stay off cloud sync. No Git, separate Python install, or administrator window is required.
 2. Plug the laptop in, make sure the NVIDIA GPU is enabled, and free **20 GB** for setup. Windows 10/11 x64 and a current NVIDIA driver are required; **16 GB system RAM** is a practical starting point, **32 GB** gives more room for offloading. These are recommendations, not qualification thresholds.
 3. Double-click **Setup ImageGen.cmd**. The first run downloads **about 9 GB** from official sources and verifies both SHA-256 hashes. A normal interrupted transfer can resume by running Setup again.
 4. Double-click **Start ImageGen.cmd**. A local browser page opens. Click **Try an example**, then **Generate image**. Keep the launcher window open. Press **Ctrl+C** there when you're done.
@@ -18,7 +18,7 @@ Windows may ask you to confirm running downloaded scripts. Review the files and 
 | --- | --- | --- |
 | **Quality** | ~1 megapixel, 32 steps, one image | Start here. Good for realistic scenes, illustrations, and portraits. |
 | **Low memory** | 768 square or similar, 20 steps | Use if the laptop runs low on GPU memory or for drafts. |
-| **Extra detail** | Quality draft, then a 1.25× latent upscale and a second 16-step pass | Use for a good composition, especially when you want finer texture. It uses more time and memory and can change details. |
+| **Extra detail** | Quality draft, then a 1.25× image upscale and a second 16-step pass | Use for a good composition, especially when you want finer texture. It uses more time and memory and can change details. |
 
 The default is **SDXL 1.0**, not a claim that one model wins for every prompt. It is a single official checkpoint with no custom nodes and native 1024-class output. The NVIDIA runtime uses low-memory offloading, generates one image at a time, and uses tiled decoding. The higher-detail pass is opt-in. Newer contenders such as [Z-Image Turbo](https://huggingface.co/Tongyi-MAI/Z-Image-Turbo) warrant a fair comparison, including detail, prompt adherence, and 8 GB memory, before changing the default. No alternate model is downloaded automatically.
 
@@ -41,3 +41,17 @@ Use **More options** for a negative prompt and seed. The negative prompt is guid
 ## Development
 
 Run `py -3.12 -m unittest discover -s tests -v`, then `node --check web/app.js`. These tests exercise the UI server, generation graph, and a fake renderer. An actual GPU test requires the pinned runtime and checkpoint. Use `py -3.12 studio.py --no-browser` for an HTTP smoke test without opening the browser. Nothing from runtime, models, or the Images folder is tracked in Git.
+
+## Windows test results
+
+The v0.1.0 Windows install downloaded and verified both pinned files on a clean project folder. The final workflow then rendered the same landscape prompt in Edge on an RTX 3060 desktop (12 GB physical VRAM, 32 GB RAM), with 5 GiB reserved by ComfyUI to approximate the laptop's working budget. The **whole device** peaked at **6,485 MiB** in once-per-second samples; that is not a hard limit and the actual 8 GB laptop has not been tested.
+
+| Mode | PNG dimensions | Click to preview on this test |
+| --- | ---: | ---: |
+| Quality | 1152 × 896 | 29 s, first render |
+| Extra detail | 1440 × 1120 | 28 s, warm; reused the first pass and seed |
+| Low memory | 896 × 672 | 11 s, warm |
+
+Edge displayed and downloaded all three images, reopened the gallery on reload, threw no JavaScript errors, and made no external page requests during generation. Visual review caught a soft first version of the enlargement; the final pixel-space enlargement and refinement retained clean edges on the same test prompt. This is a smoke test, not a universal image quality comparison or a laptop speed estimate.
+
+To reproduce on an idle Windows test PC after Setup, install Playwright in a separate development folder, set PLAYWRIGHT_MODULE to its installed module path, and run the bundled Python with tests/run_gpu_smoke.py. The smoke test uses test images and a temporary output directory, not the normal gallery.
