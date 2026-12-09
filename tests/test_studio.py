@@ -9,7 +9,7 @@ import time
 import unittest
 from urllib import error, request
 
-from studio import Comfy, Studio, Uncertain, generation_options, handler, workflow
+from studio import Comfy, Studio, Uncertain, generation_options, handler, workflow, comfy_command, model_read_override
 
 PNG = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/XioAAAAASUVORK5CYII=')
 
@@ -40,6 +40,25 @@ class StudioTests(unittest.TestCase):
         for x in bad:
             with self.subTest(x=x), self.assertRaises(ValueError):
                 generation_options(x)
+
+    def test_compatibility_targets_only_the_pinned_checkpoint(self):
+        here = Path(__file__).resolve().parent
+        model = here / 'sd_xl_base_1.0.safetensors'
+        calls = []
+        def original(*args, **kwargs):
+            calls.append((args, kwargs))
+            return 'same object'
+        opening = model_read_override(original, model)
+        self.assertEqual(opening(model, 'pt', device='cpu'), 'same object')
+        self.assertEqual(calls[-1][1], {'device': 'cpu', 'backend': 'pread'})
+        opening(here/'other.safetensors', 'pt', device='cpu')
+        self.assertEqual(calls[-1][1], {'device': 'cpu'})
+        opening(model, 'np', device='cpu')
+        self.assertEqual(calls[-1][1], {'device': 'cpu'})
+        normal = comfy_command(here, here, here, 12345, 1.0)
+        safe = comfy_command(here, here, here, 12345, 1.0, safe_model_load=True)
+        self.assertEqual(safe[3], '--renderer-safe-read')
+        self.assertEqual(safe[:2] + safe[4:], normal)
 
     def test_uncertain_job_never_resubmits(self):
         def fail(_graph):

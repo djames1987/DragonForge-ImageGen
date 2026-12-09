@@ -26,6 +26,8 @@ Use **More options** for a negative prompt and seed. The negative prompt is guid
 
 ## Troubleshooting
 
+- **Windows access violation while loading SDXL:** Close ImageGen and use **Start ImageGen Compatibility.cmd**. It uses buffered file reads for the same installed model and may use more system RAM. It does not change the image settings or require new downloads. This targets model loading, not CUDA or general out-of-memory failures.
+
 - **NVIDIA not detected:** In Armoury Crate, exit Eco or iGPU-only mode, plug in, and update the NVIDIA driver. Don't install a separate CUDA toolkit for this package.
 - **Image fails or runs out of memory:** Close games and other GPU-heavy apps. Choose **Low memory** and retry. The first render may take minutes. Open `runtime/render.log` if it still fails.
 - **LZMA codec is not supported (v0.1.0):** Extract the latest Windows ZIP over the original ImageGen folder and replace the app files. Keep `runtime` and `Images`. Run Setup again; it reuses the verified renderer archive instead of downloading it again. v0.1.1 uses portable 7-Zip instead of the Windows archive tool.

@@ -8,9 +8,11 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 from pathlib import Path
 import re
+import runpy
 import secrets
 import socket
 import subprocess
+import sys
 import threading
 import time
 import urllib.error
@@ -258,8 +260,39 @@ def handler(studio):
     return Handler
 
 
-def comfy_command(bundle, session, output, port, reserve):
-    return [str(bundle/'python_embeded'/'python.exe'), '-s', str(bundle/'ComfyUI'/'main.py'),
+def model_read_override(original, checkpoint):
+    """Use buffered reads only for the bundled SDXL checkpoint."""
+    checkpoint = checkpoint.resolve()
+
+    def safe_open(filename, framework, *args, **kwargs):
+        if framework == 'pt' and Path(filename).resolve() == checkpoint:
+            kwargs['backend'] = 'pread'
+        return original(filename, framework, *args, **kwargs)
+
+    return safe_open
+
+
+def compatibility_renderer(args):
+    # Run the unchanged pinned ComfyUI in its own process; do not patch its files.
+    main_file, *flags = args
+    entry = Path(main_file).resolve()
+    if entry.name != 'main.py' or entry.parent.name != 'ComfyUI':
+        raise ValueError('Expected the bundled ComfyUI entry point.')
+    import safetensors
+    checkpoint = entry.parent/'models'/'checkpoints'/CHECKPOINT
+    safetensors.safe_open = model_read_override(safetensors.safe_open, checkpoint)
+    print('Compatibility mode: buffered reads for the SDXL model.', flush=True)
+    sys.path.insert(0, str(entry.parent))
+    sys.argv = [str(entry), *flags]
+    runpy.run_path(str(entry), run_name='__main__')
+
+
+def comfy_command(bundle, session, output, port, reserve, safe_model_load=False):
+    entry = str(bundle/'ComfyUI'/'main.py')
+    command = [str(bundle/'python_embeded'/'python.exe'), '-s']
+    if safe_model_load:
+        command += [str(Path(__file__).resolve()), '--renderer-safe-read']
+    return command + [entry,
             '--windows-standalone-build', '--listen', '127.0.0.1', '--port', str(port),
             '--disable-auto-launch', '--offline', '--disable-all-custom-nodes', '--disable-metadata',
             '--disable-dynamic-vram', '--lowvram', '--reserve-vram', str(reserve),
@@ -270,6 +303,7 @@ def comfy_command(bundle, session, output, port, reserve):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--no-browser', action='store_true')
+    parser.add_argument('--safe-model-load', action='store_true', help='Use buffered reads for the SDXL checkpoint.')
     parser.add_argument('--reserve', type=float, default=1.0, help='VRAM in GiB reserved for Windows and other apps.')
     args = parser.parse_args()
     if not 0.5 <= args.reserve <= 8.0:
@@ -303,7 +337,8 @@ def launch(runtime, bundle, args):
     log = runtime/'render.log'
     print('Starting the local renderer. Keep this window open.', flush=True)
     with log.open('wb') as handle:
-        process = subprocess.Popen(comfy_command(bundle, session, output, port, args.reserve),
+        process = subprocess.Popen(comfy_command(bundle, session, output, port, args.reserve,
+                                                    getattr(args, 'safe_model_load', False)),
                                    cwd=bundle, stdout=handle, stderr=subprocess.STDOUT)
         try:
             deadline = time.monotonic() + 180
@@ -337,4 +372,7 @@ def launch(runtime, bundle, args):
 
 
 if __name__ == '__main__':
-    raise SystemExit(main())
+    if sys.argv[1:2] == ['--renderer-safe-read']:
+        compatibility_renderer(sys.argv[2:])
+    else:
+        raise SystemExit(main())

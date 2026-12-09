@@ -16,4 +16,8 @@ Nothing needs an account. The internet is required for setup, not for rendering.
 If updating after an LZMA error, extract this ZIP over the original ImageGen
 folder, keep runtime and Images, then run Setup again.
 
+If the renderer reports a Windows access violation while loading SDXL,
+close the app and try Start ImageGen Compatibility.cmd instead.
+If Setup already completed, do not rerun it for this update.
+
 For help, see README.md in this folder or on GitHub.
