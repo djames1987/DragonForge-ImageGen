@@ -14,6 +14,9 @@
 <label for="prompt">Describe your picture</label>
 <textarea id="prompt" name="prompt" rows="6" maxlength="1800" required placeholder="A small lighthouse on a rocky coast, morning fog, warm window light, realistic photograph"></textarea>
 <button id="example" type="button" class="quiet">Try an example</button>
+<label for="model" class="model-label">Model</label>
+<select id="model" aria-describedby="model-hint"><option value="sdxl">SDXL · Fast</option><option value="flux" disabled>FLUX.2 Klein 4B · Follows prompts more closely</option></select>
+<p class="hint" id="model-hint"></p>
 <div class="controls">
 <label for="shape">Shape<select id="shape"><option value="square">Square</option><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
 <label for="quality">Detail<select id="quality"><option value="quality">Quality (recommended)</option><option value="compact">Low memory</option><option value="detail">Extra detail (slower)</option></select></label>
@@ -25,14 +28,40 @@
 <label for="seed">Seed</label><input id="seed" type="number" step="1" min="0" max="4294967295" placeholder="Random">
 <button id="reuse" class="quiet" type="button" hidden>Reuse last seed</button>
 <p class="hint">Keep the seed and settings to try for a similar result.</p>
+<div class="controls advanced">
+<label for="steps">Steps<input id="steps" type="number" min="8" max="50" step="1" placeholder="Default"></label>
+<label for="guidance">Prompt guidance<input id="guidance" type="number" min="1" max="10" step="0.1" placeholder="Default"></label>
+</div>
+<p class="hint">Leave blank to use the model defaults. More steps take longer; stronger guidance does not guarantee exact details.</p>
 </details>
+<details id="layout-tools">
+<summary>Place subjects with layout boxes</summary>
+<p class="hint" id="layout-help">Optional SDXL guidance. Drag boxes where you want things to appear, or use Add a box and enter positions below. Boxes guide placement, but do not enforce it.</p>
+<div id="layout-board" aria-label="Layout drawing area" aria-describedby="layout-help"></div>
+<div id="layout-rows"></div>
+<button id="layout-add" type="button" class="quiet">Add a box</button>
+<p id="layout-feedback" role="status" class="hint"></p>
+</details>
+<section id="paint-settings" hidden aria-labelledby="paint-title">
+<h2 id="paint-title">Redo a painted area</h2>
+<p class="hint">Paint over the part to redo in the preview, then describe what should be there. The original stays in Images.</p>
+<label for="brush">Brush width <output id="brush-value">8%</output></label>
+<input type="range" id="brush" min="20" max="250" step="10" value="80">
+<label for="strength">Edit strength</label>
+<input type="number" id="strength" min="0.15" max="0.95" step="0.05" value="0.65" required disabled>
+<div class="tool-buttons"><button id="paint-undo" type="button" class="quiet">Undo stroke</button><button id="paint-clear" type="button" class="quiet">Clear paint</button><button id="paint-cancel" type="button" class="quiet">Cancel edit</button></div>
+<p class="hint" id="paint-feedback" role="status"></p>
+</section>
 <button id="generate" class="primary" type="submit">Generate image</button>
 <p role="status" id="status" class="status">Checking the studio…</p>
 </form>
 <section class="panel canvas" aria-label="Current image">
 <div id="empty" class="empty"><span aria-hidden="true">✧</span><p>Your image will appear here.</p></div>
+<div id="preview-frame" hidden>
 <img id="preview" alt="Generated image preview" hidden>
-<div id="actions" class="actions" hidden><span id="seed-info"></span><a id="download" download>Download PNG</a></div>
+<canvas id="paint-layer" aria-label="Paint with a pointer to choose where to redo the image" hidden></canvas>
+</div>
+<div id="actions" class="actions" hidden><span id="seed-info"></span><button id="paint-start" type="button" class="quiet">Paint to redo an area</button><a id="download" download>Download PNG</a></div>
 </section>
 </div>
 <section aria-labelledby="gallery-title" class="gallery">
