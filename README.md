@@ -32,7 +32,7 @@ Windows may ask you to confirm running downloaded scripts. Review the files and 
 
 ### Optional FLUX.2 Klein 4B
 
-On Draco, FLUX followed scene details, portrait colors, and sign text more consistently than SDXL in our comparison, though it still missed some instructions. It took about 77–79 seconds per warm image versus 24–25 seconds for SDXL on Draco's 12 GB RTX 3060 with a 5 GiB memory reservation. These are desktop measurements, not a speed or memory guarantee for the target 8 GB laptop.
+On Draco, FLUX followed scene details, portrait colors, and sign text more consistently than SDXL in our comparison, though it still missed some instructions. It took about 77–79 seconds per warm image versus 24–25 seconds for SDXL on Draco's 12 GB RTX 3060 with a 5 GiB memory reservation. These are desktop measurements, not a speed or memory guarantee for the target 8 GB laptop. See [the matched prompt checks](docs/quality-checks.md).
 
 If you want FLUX, close ImageGen via **Ctrl+C** in its launcher, run **Install FLUX Model.cmd** once, then reopen ImageGen and pick **FLUX.2 Klein 4B**. The three optional files together are **12.47 GB** if none is present. The installer verifies and reuses any matching installed file, resumes compatible partials, and fetches only missing bytes. It never replaces a mismatched existing file or touches SDXL, the renderer, or the gallery. You can skip this installer and keep using SDXL and its controls offline.
 
@@ -54,7 +54,7 @@ Output PNGs don't embed prompts or workflow metadata. The last generated seed is
 - **LZMA codec is not supported (v0.1.0):** Extract the latest Windows ZIP over the original ImageGen folder and replace the app files. Keep `runtime` and `Images`. Run Setup again; it reuses the verified renderer archive instead of downloading it again. v0.1.1 uses portable 7-Zip instead of the Windows archive tool.
 - **Setup download stops:** Rerun Setup to resume. If the same failed-resume or integrity message persists, rename only the indicated `.partial` file, then restart the download.
 - **No browser opened:** Copy the local address printed in the launcher into your browser. The port can change at each launch.
-- **Render status is unknown:** Check the Images folder, then stop and reopen ImageGen before trying again. The app will not silently resubmit a render.
+- **Render status is unknown:** Check Images, copy the current `runtime/render.log` if diagnosing a failure, then press **Ctrl+C in the launcher window** before reopening. Closing the browser tab alone does not stop ImageGen. The app will not silently resubmit a render.
 
 ## Dependencies and privacy
 
