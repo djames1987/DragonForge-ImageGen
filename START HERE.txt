@@ -13,4 +13,7 @@ Extra detail after you have a good image. Your pictures are in the Images folder
 Keep the launcher window open while you work. Press Ctrl+C there when you're done.
 Nothing needs an account. The internet is required for setup, not for rendering.
 
+If updating after an LZMA error, extract this ZIP over the original ImageGen
+folder, keep runtime and Images, then run Setup again.
+
 For help, see README.md in this folder or on GitHub.

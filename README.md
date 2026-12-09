@@ -6,7 +6,7 @@ A standalone local image studio for an **ASUS ROG Strix SCAR 17 (2022) G733 with
 
 1. Use the **Windows setup ZIP** from [Releases](https://github.com/djames1987/DragonForge-ImageGen/releases/latest) and extract the ZIP to a regular folder, not OneDrive if you want all pictures to stay off cloud sync. No Git, separate Python install, or administrator window is required.
 2. Plug the laptop in, make sure the NVIDIA GPU is enabled, and free **20 GB** for setup. Windows 10/11 x64 and a current NVIDIA driver are required; **16 GB system RAM** is a practical starting point, **32 GB** gives more room for offloading. These are recommendations, not qualification thresholds.
-3. Double-click **Setup ImageGen.cmd**. The first run downloads **about 9 GB** from official sources and verifies both SHA-256 hashes. A normal interrupted transfer can resume by running Setup again.
+3. Double-click **Setup ImageGen.cmd**. The first run downloads **about 9 GB** from official sources and verifies each download's SHA-256 hash. A normal interrupted transfer can resume by running Setup again.
 4. Double-click **Start ImageGen.cmd**. A local browser page opens. Click **Try an example**, then **Generate image**. Keep the launcher window open. Press **Ctrl+C** there when you're done.
 5. Download the PNG in the app or find it in the **Images** folder. The gallery shows the 24 newest images; older images are not deleted.
 
@@ -28,11 +28,14 @@ Use **More options** for a negative prompt and seed. The negative prompt is guid
 
 - **NVIDIA not detected:** In Armoury Crate, exit Eco or iGPU-only mode, plug in, and update the NVIDIA driver. Don't install a separate CUDA toolkit for this package.
 - **Image fails or runs out of memory:** Close games and other GPU-heavy apps. Choose **Low memory** and retry. The first render may take minutes. Open `runtime/render.log` if it still fails.
+- **LZMA codec is not supported (v0.1.0):** Extract the latest Windows ZIP over the original ImageGen folder and replace the app files. Keep `runtime` and `Images`. Run Setup again; it reuses the verified renderer archive instead of downloading it again. v0.1.1 uses portable 7-Zip instead of the Windows archive tool.
 - **Setup download stops:** Rerun Setup to resume. If the same failed-resume or integrity message persists, rename only the indicated `.partial` file, then restart the download.
 - **No browser opened:** Copy the local address printed in the launcher into your browser. The port can change at each launch.
 - **Render status is unknown:** Check the Images folder, then stop and reopen ImageGen before trying again. The app will not silently resubmit a render.
 
 ## Dependencies and privacy
+
+- [7-Zip 26.06 portable console extractor](https://github.com/ip7z/7zip/releases/tag/26.06) is downloaded and verified only if the renderer needs unpacking. It requires no system install.
 
 - [ComfyUI Portable for Windows](https://docs.comfy.org/installation/comfyui_portable_windows), pinned to the official [v0.46.0 NVIDIA CUDA 12.6 release asset](https://github.com/Comfy-Org/ComfyUI/releases/tag/v0.46.0). The launcher uses its embedded Python and shuts down its own renderer when you stop it with Ctrl+C.
 - [Stability AI SDXL 1.0 checkpoint and license](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0), distributed separately by the upstream author under CreativeML Open RAIL++-M. Review the model terms. Neither the model nor ComfyUI is bundled in this source repository.
