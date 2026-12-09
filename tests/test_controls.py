@@ -46,8 +46,10 @@ class ControlTests(unittest.TestCase):
                 controls.controls(bad)
         g=workflow(generation_options({'prompt':'An image','seed':1}), 'result', controls.controls({'layout':[valid],'steps':12,'guidance':7}))
         self.assertEqual(g['20']['inputs']['text'],'mug')
-        self.assertEqual(g['21']['inputs']['x'],.1)
-        self.assertEqual(g['5']['inputs']['positive'],['22',0])
+        self.assertEqual(g['23']['inputs']['x'],102)
+        self.assertEqual(g['24']['inputs']['set_cond_area'],'default')
+        self.assertEqual(g['22']['class_type'],'FeatherMask')
+        self.assertEqual(g['5']['inputs']['positive'],['25',0])
         self.assertEqual(g['5']['inputs']['steps'],12)
         self.assertEqual(g['5']['inputs']['cfg'],7)
 

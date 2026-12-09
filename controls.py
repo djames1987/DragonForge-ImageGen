@@ -102,19 +102,29 @@ def flux_workflow(prompt, negative, size, seed, prefix, steps=None, guidance=Non
 
 
 def sdxl_layout(graph, layout):
-    positive = ['2',0]
+    # Preserve full-frame attention. Cropping the denoising regions produced
+    # hard joins and distorted subjects in the desktop qualification.
+    size=graph['4']['inputs']
+    width, height=size['width'],size['height']
+    graph['19']=node('SolidMask',value=0.0,width=width,height=height)
+    positive=['2',0]
     for i, box in enumerate(layout):
-        n = str(20 + 3*i)
-        region = str(21 + 3*i)
-        combined = str(22 + 3*i)
-        graph[n] = node('CLIPTextEncode',clip=['1',1],text=box['caption'].strip())
-        graph[region] = node('ConditioningSetAreaPercentage',conditioning=[n,0],strength=1.25,
-                             **{key:box[key]/1000 for key in ('x','y','width','height')})
-        graph[combined] = node('ConditioningCombine',conditioning_1=positive,conditioning_2=[region,0])
-        positive = [combined,0]
-    graph['5']['inputs']['positive'] = positive
+        n=[str(20+6*i+j) for j in range(6)]
+        x,y=box['x']*width//1000,box['y']*height//1000
+        w=max(1,(box['x']+box['width'])*width//1000-x)
+        h=max(1,(box['y']+box['height'])*height//1000-y)
+        fade=max(2,min(48,min(w,h)//6))
+        graph[n[0]]=node('CLIPTextEncode',clip=['1',1],text=box['caption'].strip())
+        graph[n[1]]=node('SolidMask',value=1.0,width=w,height=h)
+        graph[n[2]]=node('FeatherMask',mask=[n[1],0],left=fade if x else 0,top=fade if y else 0,
+                           right=fade if x+w<width else 0,bottom=fade if y+h<height else 0)
+        graph[n[3]]=node('MaskComposite',destination=['19',0],source=[n[2],0],x=x,y=y,operation='add')
+        graph[n[4]]=node('ConditioningSetMask',conditioning=[n[0],0],mask=[n[3],0],strength=2.5,set_cond_area='default')
+        graph[n[5]]=node('ConditioningCombine',conditioning_1=positive,conditioning_2=[n[4],0])
+        positive=[n[5],0]
+    graph['5']['inputs']['positive']=positive
     if '7' in graph:
-        graph['7']['inputs']['positive'] = positive
+        graph['7']['inputs']['positive']=positive
 
 
 def sdxl_edit(graph, original, mask, strength):
