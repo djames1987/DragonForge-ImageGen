@@ -1,5 +1,5 @@
 
-"""A local-only SDXL studio backed by a dedicated ComfyUI child process."""
+"""A local-only image studio backed by a dedicated ComfyUI child process."""
 from __future__ import annotations
 
 import argparse
@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import runpy
 import secrets
+import shutil
 import socket
 import subprocess
 import sys
@@ -20,9 +21,12 @@ import urllib.request
 import webbrowser
 
 ROOT = Path(__file__).resolve().parent
+# Portable Python is isolated and may omit the script directory.
+sys.path.insert(0, str(ROOT))
+import controls as generation
 CHECKPOINT = 'sd_xl_base_1.0.safetensors'
 SEED_LIMIT = 2**32 - 1
-IMAGE = re.compile(r'dfi_[0-9a-f]{24}_[0-9]{5,}_\.png')
+IMAGE = generation.IMAGE_NAME
 SIZES = {
     'compact': {'square': (768, 768), 'portrait': (672, 896), 'landscape': (896, 672)},
     'quality': {'square': (1024, 1024), 'portrait': (896, 1152), 'landscape': (1152, 896)},
@@ -36,7 +40,7 @@ STATIC = {'/': ('index.html', 'text/html; charset=utf-8'),
 
 
 def generation_options(data):
-    if not isinstance(data, dict) or set(data) - {'prompt', 'negative', 'shape', 'quality', 'seed'}:
+    if not isinstance(data, dict) or set(data) - {'prompt', 'negative', 'shape', 'quality', 'seed', 'model', 'steps', 'guidance', 'layout', 'edit'}:
         raise ValueError('Invalid generation settings.')
     prompt, negative = data.get('prompt', ''), data.get('negative', '')
     if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 1800:
@@ -54,9 +58,12 @@ def generation_options(data):
     return prompt.strip(), negative.strip(), shape, quality, seed
 
 
-def workflow(options, stem):
+def workflow(options, stem, controls=('sdxl', None, None, [], None), edit_assets=None):
     prompt, negative, shape, quality, seed = options
     w, h = SIZES[quality][shape]
+    model, steps, guidance, layout, edit = controls
+    if model == 'flux':
+        return generation.flux_workflow(prompt, negative, (w,h), seed, stem, steps, guidance, quality == 'compact')
 
     def node(kind, **inputs):
         return {'class_type': kind, 'inputs': inputs}
@@ -67,8 +74,8 @@ def workflow(options, stem):
         '3': node('CLIPTextEncode', clip=['1', 1], text=negative),
         '4': node('EmptyLatentImage', width=w, height=h, batch_size=1),
         '5': node('KSampler', model=['1', 0], positive=['2', 0], negative=['3', 0],
-                  latent_image=['4', 0], seed=seed, steps={'compact': 20, 'quality': 32, 'detail': 32}[quality],
-                  cfg=6.0, sampler_name='dpmpp_2m', scheduler='karras', denoise=1.0),
+                  latent_image=['4', 0], seed=seed, steps=steps if steps is not None else {'compact': 20, 'quality': 32, 'detail': 32}[quality],
+                  cfg=guidance if guidance is not None else 6.0, sampler_name='dpmpp_2m', scheduler='karras', denoise=1.0),
     }
     def tiled(kind, **inputs):
         return node(kind, vae=['1', 2], tile_size=512, overlap=64,
@@ -87,14 +94,22 @@ def workflow(options, stem):
         latent = ['7', 0]
     graph['8'] = tiled('VAEDecodeTiled', samples=latent)
     graph['9'] = node('SaveImage', images=['8', 0], filename_prefix=stem)
+    if layout:
+        generation.sdxl_layout(graph, layout)
+    if edit is not None:
+        generation.sdxl_edit(graph, *edit_assets, edit['strength'])
     return graph
 
 
 class Studio:
-    def __init__(self, output, backend):
+    def __init__(self, output, backend, input_dir=None, models_dir=None):
         self.output, self.backend = output, backend
+        self.input_dir, self.models_dir = input_dir, models_dir
         self.lock = threading.Lock()
         self.job = None
+
+    def available_models(self):
+        return {'sdxl': True, 'flux': self.models_dir is not None and generation.flux_available(self.models_dir)}
 
     def get_job(self):
         with self.lock:
@@ -102,13 +117,22 @@ class Studio:
 
     def start(self, data):
         options = generation_options(data)
+        controls = generation.controls(data)
+        model, _, _, _, edit = controls
+        if not self.available_models()[model]:
+            raise ValueError('FLUX is not installed. Close ImageGen, run Install FLUX Model.cmd, then restart.')
+        if edit is not None:
+            source = self.image_path(edit['image'])
+            if source is None or self.input_dir is None:
+                raise ValueError('Choose an available image from the local gallery.')
+            generation.image_dimensions(source)
         with self.lock:
             if self.job and self.job['state'] in {'working', 'uncertain'}:
                 return None
             ident = secrets.token_hex(12)
-            job = {'id': ident, 'state': 'working', 'seed': options[-1]}
+            job = {'id': ident, 'state': 'working', 'seed': options[-1], 'model': model}
             self.job = job.copy()
-            threading.Thread(target=self.render, args=(ident, options), daemon=True).start()
+            threading.Thread(target=self.render, args=(ident, options, controls), daemon=True).start()
             return job
 
     def set_result(self, ident, **values):
@@ -116,20 +140,47 @@ class Studio:
             if self.job and self.job['id'] == ident:
                 self.job.update(values)
 
-    def render(self, ident, options):
+    def render(self, ident, options, controls):
         prefix = 'dfi_' + ident
+        temporary = []
+        retain = False
         try:
-            image = self.backend(workflow(options, prefix))
+            edit_assets = None
+            edit = controls[-1]
+            if edit is not None:
+                source = self.image_path(edit['image'])
+                if source is None:
+                    raise ValueError('The original is no longer in the gallery.')
+                w,h = generation.image_dimensions(source)
+                original = self.input_dir/(prefix+'_source.png')
+                mask = self.input_dir/(prefix+'_mask.png')
+                with original.open('xb') as dest:
+                    temporary.append(original)
+                    with source.open('rb') as src:
+                        shutil.copyfileobj(src,dest)
+                with mask.open('xb') as dest:
+                    temporary.append(mask)
+                    dest.write(generation.mask_bytes(w,h,edit['brush'],edit['strokes']))
+                edit_assets = original.name,mask.name
+            image = self.backend(workflow(options, prefix, controls, edit_assets))
             if (not isinstance(image, str) or not IMAGE.fullmatch(image)
                     or not image.startswith(prefix + '_') or not self.image_path(image)):
                 raise ValueError('The renderer did not return a saved PNG.')
         except Uncertain:
-            self.set_result(ident, state='uncertain', error='The renderer stopped reporting status. Close the ImageGen window and start it again before resubmitting. Check Images first.')
+            retain = True  # The renderer might not yet have opened those files.
+            self.set_result(ident, state='uncertain', error='The renderer stopped reporting status. Check Images and save runtime/render.log. Press Ctrl+C in the black ImageGen launcher before restarting; closing the browser tab does not stop it.')
         except Exception as err:
             self.set_result(ident, state='failed', error=str(err)[:360] if isinstance(err, ValueError) else
                             'Rendering failed. Try Low memory, close other GPU apps, and check the renderer log.')
         else:
             self.set_result(ident, state='done', image=image)
+        finally:
+            if not retain:
+                for path in temporary:
+                    try:
+                        path.unlink(missing_ok=True)
+                    except OSError:
+                        pass
 
     def image_path(self, name):
         if not IMAGE.fullmatch(name):
@@ -225,7 +276,7 @@ def handler(studio):
                 name, mime = STATIC[self.path]
                 self.reply(200, (ROOT/'web'/name).read_bytes(), mime)
             elif self.path == '/api/state':
-                self.reply(200, {'job': studio.get_job(), 'images': studio.gallery()})
+                self.reply(200, {'job': studio.get_job(), 'images': studio.gallery(), 'models': studio.available_models()})
             elif self.path.startswith('/images/'):
                 file = studio.image_path(self.path[len('/images/'):])
                 if file:
@@ -330,6 +381,9 @@ def launch(runtime, bundle, args):
     session = runtime/'studio-data'
     for directory in (output, session/'user', session/'input', session/'temp'):
         directory.mkdir(parents=True, exist_ok=True)
+    for old in (session/'input').glob('dfi_*.png'):
+        if re.fullmatch(r'dfi_[0-9a-f]{24}_(source|mask)\.png',old.name) and old.is_file() and not old.is_symlink():
+            old.unlink()
     with closing(socket.socket()) as temp:
         temp.bind(('127.0.0.1', 0))
         port = temp.getsockname()[1]
@@ -352,7 +406,7 @@ def launch(runtime, bundle, args):
                     time.sleep(0.8)
             else:
                 raise RuntimeError('The renderer did not start. Update the NVIDIA driver and see runtime/render.log.')
-            studio = Studio(output, provider)
+            studio = Studio(output, provider, session/'input',bundle/'ComfyUI'/'models')
             with ThreadingHTTPServer(('127.0.0.1', 0), handler(studio)) as server:
                 url = f'http://127.0.0.1:{server.server_port}/'
                 print(f'ImageGen is ready: {url}\nPress Ctrl+C to stop. Images are in {output}.', flush=True)

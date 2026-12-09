@@ -1,23 +1,28 @@
 DRAGONFORGE IMAGEGEN
 
-1. Extract the entire ZIP to a normal folder, such as C:\Users\YourName\ImageGen.
-   Don't open it from inside the ZIP.
+UPDATING AN EXISTING COPY?
+1. In the current ImageGen launcher, press Ctrl+C and wait for it to stop.
+2. Extract this ZIP into your existing ImageGen folder (where Start ImageGen.cmd
+   already lives). Choose Replace for matching app files.
+3. Keep runtime and Images. If Setup already finished, don't run it again.
+   Open Start ImageGen.cmd as before. Existing downloads and images stay put.
+
+NEW INSTALLATION?
+1. Extract the entire ZIP to a normal folder, not inside the ZIP itself.
 2. Plug in the laptop. Turn off Eco/iGPU-only mode.
-3. Double-click Setup ImageGen.cmd. Setup downloads about 9 GB this first time.
-4. When Setup says it is complete, double-click Start ImageGen.cmd.
-5. Click Try an example, then Generate image. The first image may take a few minutes.
+3. Double-click Setup ImageGen.cmd. First setup downloads about 9 GB.
+4. Open Start ImageGen.cmd. Click Try an example and Generate image.
 
-Use Quality for your first image. Try Low memory if generation fails, or choose
-Extra detail after you have a good image. Your pictures are in the Images folder.
+SDXL is the default and needs no extra files if setup already finished.
+For slower, more prompt-faithful FLUX.2 Klein 4B, close the launcher and run
+Install FLUX Model.cmd, then reopen ImageGen. It verifies and keeps existing
+files and downloads only missing FLUX data (12.47 GB if nothing is installed).
+You don't need FLUX for SDXL layout boxes or to paint and redo part of an image.
+Pictures in the Images folder are never replaced by an edit.
 
-Keep the launcher window open while you work. Press Ctrl+C there when you're done.
-Nothing needs an account. The internet is required for setup, not for rendering.
-
-If updating after an LZMA error, extract this ZIP over the original ImageGen
-folder, keep runtime and Images, then run Setup again.
-
-If the renderer reports a Windows access violation while loading SDXL,
-close the app and try Start ImageGen Compatibility.cmd instead.
-If Setup already completed, do not rerun it for this update.
+Keep the launcher window open while you work. Press Ctrl+C there when done.
+No account is needed. Internet is needed to download models, not to render.
+If Setup was interrupted, run the updated Setup in the same folder to resume.
+For an SDXL model-loading crash, close the app and try the Compatibility launcher.
 
 For help, see README.md in this folder or on GitHub.
